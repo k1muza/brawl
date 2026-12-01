@@ -1,0 +1,6 @@
+reference/
+lab/data/
+*.log
+__pycache__/
+motion-review.jpg
+motion-overhead.jpg
