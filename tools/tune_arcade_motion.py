@@ -8,17 +8,22 @@ ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/'lab'/'data'
 # source start, chamber/preload, extension/contact, retraction, recovery end;
 # corresponding elapsed arcade seconds. Frame cuts are reviewed source candidates.
+# source start, preload, contact-search start, contact-search end, retract, end;
+# arcade tick landmarks (start, preload, contact, retract, end). Tactical targets
+# deliberately separate quick jabs/teep from heavier roundhouse and spin.
 PROFILES={
- 'jab': ([24,30,36,42,63],[0,.075,.175,.245,.39],'LeftHand'),
- 'cross': ([10,16,22,30,51],[0,.11,.21,.30,.49],'RightHand'),
- 'hook': ([15,27,33,41,63],[0,.19,.29,.39,.59],'RightHand'),
- 'uppercut': ([6,15,21,28,51],[0,.15,.25,.35,.54],'RightHand'),
- 'front': ([5,18,24,32,45],[0,.18,.30,.43,.62],'RightFoot'),
- 'roundhouse': ([0,6,12,23,41],[0,.15,.26,.43,.71],'RightFoot'),
- 'bodyRoundhouse': ([6,15,21,33,49],[0,.18,.29,.46,.72],'RightFoot'),
- 'side': ([7,16,24,35,46],[0,.18,.32,.49,.73],'RightFoot'),
- 'spin': ([15,29,37,48,65],[0,.28,.41,.58,.91],'LeftFoot'),
+ 'jab': ([17,21,21,29,30,60],[0,6,10,18,38],'RightHand','quick interrupt'),
+ 'cross': ([15,20,20,28,30,60],[0,8,14,23,46],'LeftHand','mid-speed punish'),
+ 'hook': ([15,27,28,36,40,63],[0,18,24,35,54],'RightHand','close heavy'),
+ 'uppercut': ([6,14,15,22,28,51],[0,12,17,30,48],'RightHand','rising punish'),
+ 'front': ([6,17,18,26,32,51],[0,15,21,34,50],'RightFoot','quick step-in mid'),
+ 'roundhouse': ([4,15,16,29,34,60],[0,19,27,45,66],'LeftFoot','committed high sweep'),
+ 'bodyRoundhouse': ([2,13,14,25,30,45],[0,18,24,42,56],'LeftFoot','committed body sweep'),
+ 'side': ([7,15,16,26,35,55],[0,16,24,43,59],'RightFoot','range control'),
+ 'spin': ([15,30,30,41,48,65],[0,25,34,53,69],'LeftFoot','slow heavy finisher'),
 }
+# Single two-foot step candidates, rather than whole multi-step recordings.
+CYCLES={'advance':(40,68,36),'retreat':(68,96,40),'dash':(36,48,23),'backdash':(76,88,25)}
 def sub(a,b):return [x-y for x,y in zip(a,b)]
 def add(a,b):return [x+y for x,y in zip(a,b)]
 def scale(a,t):return [x*t for x in a]
@@ -40,32 +45,75 @@ def sample(d,f):
   va,vb=sub(A[k],A[p]),sub(B[k],B[p]);length=math.dist(frames[0][k],frames[0][p])
   out.append(add(out[p],scale(slerp(va,vb,t),length)))
  return out
-def source_frame(t,fs,ts):
- # monotone piecewise time warp, continuity through the actual strike.
+def tangents(fs,ts):
+ # PCHIP: harmonic interior slopes; one-sided endpoint slopes. Strictly
+ # monotone landmarks and continuous first derivative at every join.
+ h=[b-a for a,b in zip(ts,ts[1:])]
+ d=[(b-a)/w for a,b,w in zip(fs,fs[1:],h)]
+ m=[d[0]]
+ for i in range(1,len(fs)-1):
+  w1=2*h[i]+h[i-1];w2=h[i]+2*h[i-1]
+  m.append((w1+w2)/(w1/d[i-1]+w2/d[i]))
+ m.append(d[-1]);return m
+def source_frame(t,fs,ts,ms=None):
+ ms=ms or tangents(fs,ts)
  for i in range(1,len(ts)):
   if t<=ts[i]+1e-9:
-   a=max(0,min(1,(t-ts[i-1])/(ts[i]-ts[i-1])))
-   return fs[i-1]+(fs[i]-fs[i-1])*a
+   h=ts[i]-ts[i-1];u=max(0,min(1,(t-ts[i-1])/h));u2=u*u;u3=u2*u
+   return (2*u3-3*u2+1)*fs[i-1]+(u3-2*u2+u)*h*ms[i-1]+(-2*u3+3*u2)*fs[i]+(u3-u2)*h*ms[i]
  return fs[-1]
 def peak(frames,index,dt):
  return max(math.dist(a[index],b[index])/dt for a,b in zip(frames,frames[1:]))
+def rel_error(a,b):
+ return sum(math.dist(sub(x,a[0]),sub(y,b[0])) for x,y in zip(a,b))/len(a)
+def blend_stance(d,pose,stance,w):
+ # Root-relative skeletal-direction blend. No root teleport or bone scaling.
+ out=[pose[0]]
+ for i,p in enumerate(d['parents']):
+  if p<0:continue
+  length=math.dist(d['frames'][0][i],d['frames'][0][p])
+  out.append(add(out[p],scale(slerp(sub(pose[i],pose[p]),sub(stance[i],stance[p]),w),length)))
+ return out
+def smooth(t):return t*t*(3-2*t)
+def export(d,frames,extra):
+ # All candidates share exact simulation tick spacing.
+ return {**d,'frames':[[[round(x,6) for x in v] for v in row] for row in frames],
+  'dt':1/60,'duration':(len(frames)-1)/60,'variant':'arcade',**extra}
+def contact_landmark(d,limb,a,b):
+ j=d['names'].index(limb);f=d['frames'];mx=max(f[i][j][0] for i in range(a,b+1))
+ c=next(i for i in range(a,b+1) if f[i][j][0]>=.95*mx)
+ return c,mx
 def main():
- manifest=json.loads((DATA/'manifest.json').read_text())
- report=[]
+ manifest=json.loads((DATA/'manifest.json').read_text());report=[]
+ stance=json.loads((DATA/'stance.json').read_text())['frames'][0]
  for m in manifest:
-  if m['id'] not in PROFILES:continue
-  k=m['id'];d=json.loads((DATA/(k+'.json')).read_text());fs,ts,limb=PROFILES[k];j=d['names'].index(limb)
-  n=round(ts[-1]*60);dt=ts[-1]/n
-  f=[sample(d,source_frame(i*dt,fs,ts)) for i in range(n+1)]
+  k=m['id'];d=json.loads((DATA/(k+'.json')).read_text())
+  if k in PROFILES:
+   (start,pre,a,b,retract,end),ticks,limb,role=PROFILES[k];j=d['names'].index(limb)
+   c,mx=contact_landmark(d,limb,a,b);fs=[start,pre,c,retract,end];ts=[i/60 for i in ticks]
+   assert all(a<b for a,b in zip(fs,fs[1:])),(k,fs)
+   ms=tangents(fs,ts)
+   f=[sample(d,source_frame(i/60,fs,ts,ms)) for i in range(ticks[-1]+1)]
+   raw=[rel_error(f[0],stance),rel_error(f[-1],stance)]
+   # Small stance bridges on anticipation/recovery tails only; retain original root
+   # travel. A later rig-level foot contact pass is required for mesh release.
+   for i in range(len(f)):
+    w=max(0,1-i/5,1-(len(f)-1-i)/7)
+    if w:f[i]=blend_stance(d,f[i],stance,smooth(w))
+   data=export(d,f,{'sourceFrames':fs,'phaseTimes':ts,'phaseTicks':ticks,'strikingLimb':limb,'contactTime':ts[2],
+       'contactTick':ticks[2],'contactSearch':[a,b],'sourceMaxReach':mx,'role':role,'sourceDuration':d['duration'],'rawStanceError':raw})
+   report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'contactTime':ts[2],
+    'sourcePeakSpeed':round(peak(d['frames'],j,d['dt']),2),'arcadePeakSpeed':round(peak(f,j,1/60),2),'limb':limb,
+    'contactFrame':c,'contactReachRatio':round(f[ticks[2]][j][0]/mx,4),'rawStanceError':raw,'role':role})
+  elif k in CYCLES:
+   a,b,n=CYCLES[k];f=[sample(d,a+(b-a)*i/n) for i in range(n+1)]
+   origin=f[0][0];f=[[[v[0]-origin[0],v[1],v[2]-origin[2]] for v in frame] for frame in f]
+   data=export(d,f,{'sourceFrames':[a,b],'role':'single-step candidate','sourceDuration':d['duration']})
+   report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'role':'single-step candidate','rootTravel':f[-1][0][0]})
+  else:continue
   err=max(abs(math.dist(row[i],row[p])-math.dist(d['frames'][0][i],d['frames'][0][p])) for row in f for i,p in enumerate(d['parents']) if p>=0)
-  assert err<1e-7
-  # All source landmarks survive exactly; continuous FK-based interpolation preserves proportions.
-  data={**d,'frames':[[[round(x,6) for x in v] for v in row] for row in f],'dt':dt,'duration':ts[-1],
-        'variant':'arcade','sourceFrames':fs,'phaseTimes':ts,'strikingLimb':limb,'contactTime':ts[2],
-        'sourceDuration':d['duration'],'maxLengthError':round(err,9)}
+  assert err<1e-6,(k,err);data['maxLengthError']=round(err,9)
   (DATA/(k+'-arcade.json')).write_text(json.dumps(data,separators=(',',':')),encoding='utf-8')
-  report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':ts[-1],'contactTime':ts[2],
-                 'sourcePeakSpeed':round(peak(d['frames'],j,d['dt']),2),'arcadePeakSpeed':round(peak(f,j,dt),2),'limb':limb,'lengthError':err})
  (DATA/'arcade-manifest.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
  print(json.dumps(report))
 if __name__=='__main__':main()

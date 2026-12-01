@@ -1,13 +1,13 @@
 const $=id=>document.getElementById(id);
-const labels={stance:'Fighting stance / bounce',advance:'Fighting advance',retreat:'Fighting retreat',dash:'Quick advance',backdash:'Quick retreat',jab:'Left jab',cross:'Right cross',hook:'Right hook',uppercut:'Right uppercut',front:'Front kick',roundhouse:'Right roundhouse kick',bodyRoundhouse:'Body roundhouse',side:'Leading side kick',spin:'Spinning back kick',highGuard:'High block',lowGuard:'Low block',duck:'Duck left',evade:'Dodge left',crouch:'Ready to crouch',recoverStance:'Crouch to ready',victory:'Victory'};
+const labels={stance:'Fighting stance / bounce',advance:'Fighting advance',retreat:'Fighting retreat',dash:'Quick advance',backdash:'Quick retreat',jab:'Right jab',cross:'Left cross',hook:'Right hook',uppercut:'Right uppercut',front:'Step-in front kick',roundhouse:'Left roundhouse kick',bodyRoundhouse:'Body roundhouse',side:'Leading side kick',spin:'Spinning back kick',highGuard:'High block',lowGuard:'Standing low block',duck:'Duck left',evade:'Dodge left',crouch:'Deep squat (source study)',recoverStance:'Reverse squat (source study)',victory:'Victory'};
 const manifest=await fetch('./data/manifest.json').then(r=>{if(!r.ok)throw Error('Missing motion manifest');return r.json()});
 const arcadeReport=await fetch('./data/arcade-manifest.json').then(r=>r.json());const arcade=new Map(arcadeReport.map(m=>[m.id,m]));
 const groups=[
  ['Punches',[['jab','Jab'],['cross','Cross'],['hook','Hook'],['uppercut','Uppercut']]],
- ['Kicks',[['front','Front kick'],['roundhouse','Roundhouse'],['bodyRoundhouse','Body roundhouse'],['side','Side kick'],['spin','Spinning back kick']]],
+ ['Kicks',[['front','Step-in front kick'],['roundhouse','Roundhouse'],['bodyRoundhouse','Body roundhouse'],['side','Side kick'],['spin','Spinning back kick']]],
  ['Footwork',[['stance','Stance / bounce'],['advance','Advance'],['retreat','Retreat'],['dash','Dash'],['backdash','Backdash']]],
- ['Defence',[['highGuard','High block'],['lowGuard','Low block'],['duck','Duck'],['evade','Evade']]],
- ['Transitions & reaction',[['crouch','Crouch'],['recoverStance','Stand up'],['victory','Victory']]]
+ ['Defence',[['highGuard','High block'],['lowGuard','Standing low block'],['duck','Duck'],['evade','Evade']]],
+ ['Transitions & reaction',[['crouch','Deep squat'],['recoverStance','Reverse squat'],['victory','Victory']]]
 ];
 const cache=new Map(),panes=['A','B'].map((key,i)=>({key,canvas:$('view'+key),meta:$('meta'+key),title:$('title'+key),data:null,id:'roundhouse',variant:$('variant'+key),mode:i?'arcade':'original',preferred:i?'arcade':'original',request:0}));
 let phase=0,playing=true,last=performance.now(),ready=false,target='both',visibleIds=[];
@@ -64,14 +64,14 @@ function draw(p){if(!p.data)return;let c=p.canvas,d=p.data,ctx=c.getContext('2d'
  for(let i=0;i<q.length;i++)circle(q[i],d.names[i].endsWith('_end')?2:3.5,col(d.names[i]));
  ctx.font='12px system-ui';ctx.fillStyle='#a8b3c2';ctx.fillText(mode.toUpperCase()+' · 25 CM GRID',12,20);ctx.fillStyle='#e2e9f3';ctx.font='bold 15px system-ui';ctx.fillText(labels[p.id]||p.id,12,h-16);
  let elapsed=u*d.duration,report=arcade.get(p.id),stage='';
- if(p.mode==='arcade'){
+ if(p.mode==='arcade'&&d.phaseTimes){
   const [,chamber,contact,retract]=d.phaseTimes;
   stage=elapsed<chamber?'ANTICIPATION':elapsed<contact?'STRIKE':elapsed<retract?'FOLLOW-THROUGH':'RECOVERY';
   ctx.font='bold 12px system-ui';ctx.fillStyle=stage==='STRIKE'?'#f0bb69':'#aab5c6';ctx.fillText(stage,w-120,20);
   // Subtle marker at proposed contact landmark, not an impact effect.
   if(Math.abs(elapsed-contact)<.045){let point=q[d.names.indexOf(d.strikingLimb)];ctx.beginPath();ctx.arc(point[0],point[1],9,0,Math.PI*2);ctx.strokeStyle='#f0bb69';ctx.lineWidth=2;ctx.stroke();}
  }
- p.meta.textContent=(p.mode==='arcade'?'ARCADE':'SOURCE')+' · '+d.duration.toFixed(2)+' s · '+elapsed.toFixed(2)+' s / frame '+Math.round(u*(d.frames.length-1))+' | '+p.source.source+(report?' | peak '+(p.mode==='arcade'?report.arcadePeakSpeed:report.sourcePeakSpeed).toFixed(1)+' m/s':'');
+ p.meta.textContent=(p.mode==='arcade'?'ARCADE':'SOURCE')+' · '+d.duration.toFixed(2)+' s · '+elapsed.toFixed(2)+' s / frame '+Math.round(u*(d.frames.length-1))+' | '+p.source.source+(report?.limb?' | peak '+(p.mode==='arcade'?report.arcadePeakSpeed:report.sourcePeakSpeed).toFixed(1)+' m/s':report?.role==='single-step candidate'?' | single-step candidate':'');
 
 }
 await Promise.all(panes.map(p=>load(p,p.id)));ready=true;

@@ -9,7 +9,7 @@ Open Motion Project by ACCAD / The Ohio State University, CC BY 3.0.
 Source page: https://accad.ohio-state.edu/research/motion-lab/mocap-system-and-data
 Archive: https://accad.ohio-state.edu/sites/accad.osu.edu/files/Male2_bvh.zip
 SHA-256: f30dc56f8557d4b9f1bd6b8b0c4218c076471de0a9c1a20f3bc4a8b776cc14b1
-149 BVH files; 21 selected for a first motion comparison. Conversion calculates forward kinematics, scales centimetres to metres, normalizes initial horizontal position and orientation, and preserves motion/root travel. Joint positions only; no motion is synthesized. Derived review samples are also attributed under CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+149 BVH files; 21 review movements (20 distinct source takes, one reversed squat transition). Conversion calculates forward kinematics, scales centimetres to metres, normalizes initial horizontal position and orientation, and preserves motion/root travel. Source joint positions retain captured motion except the explicitly reversed squat transition. Arcade variants are derived candidates. Derived review samples are also attributed under CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 
 ## Review tool
 Run python tools/prepare_mocap.py after downloading the archive to reference/accad/Male2_bvh.zip. Serve the lab directory using python tools/serve_lab.py (binds to loopback by default). Compare two source takes with synchronized phase, multiple camera views, scrub, slow motion and foot trajectories. Source motions require trimming, stance alignment and retargeting before they are game-ready.
@@ -20,22 +20,26 @@ No final character or renderer selected. Independently assess clothed, athletic,
 ## Next gate
 Two clothed character candidates, one compatible rig path, retarget front and roundhouse, jab/cross and fighting stance. Inspect playback and transitions visually at game scale and from both sides. Source archive lacks a clearly labeled low sweep and complete hit/knockdown set; locate legally usable clips separately. Do not claim P0 completion based on source motion playback. Combat engine, polished arena and family playtest remain unimplemented.
 
-## Arcade energy pass
-Original capture takes remain unchanged. Nine attack variants now trim preparation/idle footage, preserve chamber and strike landmarks, independently accelerate attack and recovery, and resample at approximately 60 Hz using spherical direction interpolation and fixed segment lengths. The reviewer supports original versus arcade variants, real-time or matched-phase playback, speed controls and contact-landmark markers. No synthetic impacts, limb-length exaggeration or procedural kick replacement. The retimed motions are candidates for playtesting, not approved combat frame data.
+## Arcade timing and stance pass (2 December review)
+The nine attack variants use a common right-foot-leading stance. The initial hip-relative heading is rotated by the measured Advance direction (53.158 degrees). The four mismatched takes were replaced by E2_JabRight, E3_CrossLeft, G8_RoundhouseLeft and G14_RoundhouseBodyLeft. Contact is the first sample reaching 95% of the maximum forward reach within an explicitly selected strike window. PCHIP time warping is monotone and continuously differentiable at timing landmarks; all arcade samples use exact 1/60 s intervals. Short root-relative skeletal-direction bridges align attack endpoints to the shared stance, retaining source limb lengths and captured root travel. These bridges need planted-foot validation on meshes.
 
-| Motion | Raw take | Arcade candidate |
-| --- | ---: | ---: |
-| Jab | 3.33 s | 0.39 s |
-| Cross | 2.43 s | 0.49 s |
-| Hook | 2.57 s | 0.59 s |
-| Uppercut | 2.47 s | 0.54 s |
-| Front kick | 2.30 s | 0.62 s |
-| Roundhouse | 1.80 s | 0.71 s |
-| Body roundhouse | 2.73 s | 0.72 s |
-| Side kick | 1.97 s | 0.73 s |
-| Spinning back kick | 2.73 s | 0.91 s |
+| Motion | Raw take | Contact tick | Total ticks |
+| --- | ---: | ---: | ---: |
+| Jab | 2.83 s | 10 | 38 |
+| Cross | 3.27 s | 14 | 46 |
+| Hook | 2.57 s | 24 | 54 |
+| Uppercut | 2.47 s | 17 | 48 |
+| Step-in front kick | 2.30 s | 21 | 50 |
+| Roundhouse | 2.57 s | 27 | 66 |
+| Body roundhouse | 2.73 s | 24 | 56 |
+| Side kick | 1.97 s | 24 | 59 |
+| Spinning back kick | 2.73 s | 34 | 69 |
 
-Run python tools/prepare_mocap.py to regenerate originals and arcade variants; python tools/tune_arcade_motion.py regenerates only the variants. Peak speeds are calculated from captured joint displacements, not physical impact forces. Further pose/weight-transfer exaggeration, guard transitions, actual mesh deformation and opponent reactions require separate visual review.
+These timings prioritize readable anticipation, sensible limb velocity and committed heavy-attack recovery over the previous speed targets. They remain candidate timings, not final competitive frame data. Actual collision windows, damage, lateral reach and punishability must be validated with the combat engine. Swept collision will be needed for fast limbs.
+
+Advance, retreat, dash and backdash now also have cropped single-step candidates (0.60, 0.67, 0.38 and 0.42 s respectively). These are not yet seamless, foot-locked locomotion loops. The source squat recovery is the reversed compatible squat take, not the misaligned D13 take. The standing low block and deep squat are marked as source studies, not gameplay crouching guard.
+
+Run python tools/prepare_mocap.py to regenerate source and arcade variants, python tools/motion_data_test.py for motion regressions, and python tools/review_test.py for browser checks against a running lab. The reviewer now has 13 arcade variants, including four footwork candidates.
 
 ## Motion library interface
-The reviewer now exposes all 21 movements in grouped, searchable one-click buttons, with an arcade-only filter. Apply a movement to both panels (default), left or right independently. Each panel has original/arcade timing buttons, with unavailable arcade variants disabled and the preferred timing restored when selecting a supported move. Quick actions compare versions, swap panels and navigate the filtered movement list. Playback restarts on selection. The desktop library scrolls independently of the comparison panels.
+The reviewer now exposes all 21 review movements in grouped, searchable one-click buttons, with an arcade-only filter. Apply a movement to both panels (default), left or right independently. Each panel has original/arcade timing buttons, with unavailable arcade variants disabled and the preferred timing restored when selecting a supported move. Quick actions compare versions, swap panels and navigate the filtered movement list. Playback restarts on selection. The desktop library scrolls independently of the comparison panels.
