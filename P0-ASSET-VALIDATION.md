@@ -1,5 +1,5 @@
 # P0 — Clean-slate asset validation
-Status: source motion acquired; character retargeting and quality gate pending.
+Status: source motion acquired; arcade timing pass implemented; character retargeting and quality gate pending.
 
 ## Independent project
 This checkout is separate from kaykit-brawl. No previous game code, models, animation assets or arena have been imported. The earlier prototypes are not architectural constraints.
@@ -19,3 +19,20 @@ No final character or renderer selected. Independently assess clothed, athletic,
 
 ## Next gate
 Two clothed character candidates, one compatible rig path, retarget front and roundhouse, jab/cross and fighting stance. Inspect playback and transitions visually at game scale and from both sides. Source archive lacks a clearly labeled low sweep and complete hit/knockdown set; locate legally usable clips separately. Do not claim P0 completion based on source motion playback. Combat engine, polished arena and family playtest remain unimplemented.
+
+## Arcade energy pass
+Original capture takes remain unchanged. Nine attack variants now trim preparation/idle footage, preserve chamber and strike landmarks, independently accelerate attack and recovery, and resample at approximately 60 Hz using spherical direction interpolation and fixed segment lengths. The reviewer supports original versus arcade variants, real-time or matched-phase playback, speed controls and contact-landmark markers. No synthetic impacts, limb-length exaggeration or procedural kick replacement. The retimed motions are candidates for playtesting, not approved combat frame data.
+
+| Motion | Raw take | Arcade candidate |
+| --- | ---: | ---: |
+| Jab | 3.33 s | 0.39 s |
+| Cross | 2.43 s | 0.49 s |
+| Hook | 2.57 s | 0.59 s |
+| Uppercut | 2.47 s | 0.54 s |
+| Front kick | 2.30 s | 0.62 s |
+| Roundhouse | 1.80 s | 0.71 s |
+| Body roundhouse | 2.73 s | 0.72 s |
+| Side kick | 1.97 s | 0.73 s |
+| Spinning back kick | 2.73 s | 0.91 s |
+
+Run python tools/prepare_mocap.py to regenerate originals and arcade variants; python tools/tune_arcade_motion.py regenerates only the variants. Peak speeds are calculated from captured joint displacements, not physical impact forces. Further pose/weight-transfer exaggeration, guard transitions, actual mesh deformation and opponent reactions require separate visual review.

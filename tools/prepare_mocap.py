@@ -86,4 +86,7 @@ def main():
    manifest.append({'id':key,'source':file,'frames':len(data['frames']),'duration':data['duration'],'lengthError':data['maxLengthError']})
  (DEST/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
  print(json.dumps({'clips':len(manifest),'frames':sum(m['frames'] for m in manifest),'max_error_m':max(m['lengthError'] for m in manifest),'archive_sha256':hashlib.sha256(ARCHIVE.read_bytes()).hexdigest()}))
-if __name__=='__main__':main()
+if __name__=='__main__':
+ main()
+ from tune_arcade_motion import main as tune
+ tune()
