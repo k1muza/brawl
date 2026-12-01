@@ -6,8 +6,6 @@ from pathlib import Path
 import json, math
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/'lab'/'data'
-# source start, chamber/preload, extension/contact, retraction, recovery end;
-# corresponding elapsed arcade seconds. Frame cuts are reviewed source candidates.
 # source start, preload, contact-search start, contact-search end, retract, end;
 # arcade tick landmarks (start, preload, contact, retract, end). Tactical targets
 # deliberately separate quick jabs/teep from heavier roundhouse and spin.
@@ -22,6 +20,10 @@ PROFILES={
  'side': ([7,15,16,26,35,55],[0,16,24,43,59],'RightFoot','range control'),
  'spin': ([15,30,30,41,48,65],[0,25,34,53,69],'LeftFoot','slow heavy finisher'),
 }
+# Candidate interrupt points after retraction. The remaining tail is cosmetic,
+# but runtime crossfades must preserve foot contact before interrupts are enabled.
+ACTIONABLE={'jab':22,'cross':30,'hook':45,'uppercut':36,'front':43,
+ 'roundhouse':52,'bodyRoundhouse':47,'side':49,'spin':61}
 # Single two-foot step candidates, rather than whole multi-step recordings.
 CYCLES={'advance':(40,68,36),'retreat':(68,96,40),'dash':(36,48,23),'backdash':(76,88,25)}
 def sub(a,b):return [x-y for x,y in zip(a,b)]
@@ -66,22 +68,34 @@ def peak(frames,index,dt):
  return max(math.dist(a[index],b[index])/dt for a,b in zip(frames,frames[1:]))
 def rel_error(a,b):
  return sum(math.dist(sub(x,a[0]),sub(y,b[0])) for x,y in zip(a,b))/len(a)
-def blend_stance(d,pose,stance,w):
- # Root-relative skeletal-direction blend. No root teleport or bone scaling.
- out=[pose[0]]
- for i,p in enumerate(d['parents']):
-  if p<0:continue
-  length=math.dist(d['frames'][0][i],d['frames'][0][p])
-  out.append(add(out[p],scale(slerp(sub(pose[i],pose[p]),sub(stance[i],stance[p]),w),length)))
+def reorigin(frames):
+ # Remove only the initial horizontal offset; retain actual root travel and height.
+ origin=frames[0][0]
+ return [[[v[0]-origin[0],v[1],v[2]-origin[2]] for v in frame] for frame in frames]
+def foot_windows(frames,names):
+ # Audit exactly the former blend windows. Low-toe travel includes legitimate
+ # captured stepping/pivoting; it is not proof of a planted foot.
+ out={}
+ for side in ('Left','Right'):
+  j=names.index(side+'ToeBase')
+  out[side]=[]
+  for rows in (frames[:6],frames[-8:]):
+   travel=sum(math.hypot(b[j][0]-a[j][0],b[j][2]-a[j][2])
+       for a,b in zip(rows,rows[1:]) if max(a[j][1],b[j][1])<.05)
+   out[side].append({'minToeY':min(r[j][1] for r in rows),'lowToeTravel':travel})
  return out
-def smooth(t):return t*t*(3-2*t)
 def export(d,frames,extra):
  # All candidates share exact simulation tick spacing.
  return {**d,'frames':[[[round(x,6) for x in v] for v in row] for row in frames],
   'dt':1/60,'duration':(len(frames)-1)/60,'variant':'arcade',**extra}
-def contact_landmark(d,limb,a,b):
- j=d['names'].index(limb);f=d['frames'];mx=max(f[i][j][0] for i in range(a,b+1))
- c=next(i for i in range(a,b+1) if f[i][j][0]>=.95*mx)
+def contact_landmark(d,limb,a,b,start):
+ # Forward displacement from the initial limb position, not an absolute x.
+ # Root travel intentionally contributes to world reach; it is reported separately.
+ j=d['names'].index(limb);f=d['frames'];base=f[start][j][0]
+ reach=[f[i][j][0]-base for i in range(a,b+1)]
+ mx=max(reach)
+ if mx<=1e-8:raise ValueError(f'{limb}: no positive forward displacement in strike window {a}:{b}')
+ c=a+next(i for i,x in enumerate(reach) if x>=.95*mx)
  return c,mx
 def main():
  manifest=json.loads((DATA/'manifest.json').read_text());report=[]
@@ -90,26 +104,31 @@ def main():
   k=m['id'];d=json.loads((DATA/(k+'.json')).read_text())
   if k in PROFILES:
    (start,pre,a,b,retract,end),ticks,limb,role=PROFILES[k];j=d['names'].index(limb)
-   c,mx=contact_landmark(d,limb,a,b);fs=[start,pre,c,retract,end];ts=[i/60 for i in ticks]
+   c,mx=contact_landmark(d,limb,a,b,start);fs=[start,pre,c,retract,end];ts=[i/60 for i in ticks]
    assert all(a<b for a,b in zip(fs,fs[1:])),(k,fs)
    ms=tangents(fs,ts)
    f=[sample(d,source_frame(i/60,fs,ts,ms)) for i in range(ticks[-1]+1)]
    raw=[rel_error(f[0],stance),rel_error(f[-1],stance)]
-   # Small stance bridges on anticipation/recovery tails only; retain original root
-   # travel. A later rig-level foot contact pass is required for mesh release.
-   for i in range(len(f)):
-    w=max(0,1-i/5,1-(len(f)-1-i)/7)
-    if w:f[i]=blend_stance(d,f[i],stance,smooth(w))
+   # Do not bake a whole-body stance blend into the capture. Preserve the
+   # original leg motion; runtime transitions need contact-aware foot locking.
+   source_feet=foot_windows(f,d['names'])
+   f=reorigin(f);action=ACTIONABLE[k]
+   assert ticks[3]<=action<ticks[-1]
    data=export(d,f,{'sourceFrames':fs,'phaseTimes':ts,'phaseTicks':ticks,'strikingLimb':limb,'contactTime':ts[2],
-       'contactTick':ticks[2],'contactSearch':[a,b],'sourceMaxReach':mx,'role':role,'sourceDuration':d['duration'],'rawStanceError':raw})
+       'contactTick':ticks[2],'contactSearch':[a,b],'sourceMaxDisplacement':mx,'role':role,
+       'sourceDuration':d['duration'],'rawStanceError':raw,'transitionPolicy':'runtime-foot-lock-required',
+       'sourceFootWindows':source_feet,'actionableTick':action,'actionableTime':action/60,
+       'rootTravelToContact':sub(f[ticks[2]][0],f[0][0])})
    report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'contactTime':ts[2],
     'sourcePeakSpeed':round(peak(d['frames'],j,d['dt']),2),'arcadePeakSpeed':round(peak(f,j,1/60),2),'limb':limb,
-    'contactFrame':c,'contactReachRatio':round(f[ticks[2]][j][0]/mx,4),'rawStanceError':raw,'role':role})
+    'contactFrame':c,'contactReachRatio':round((f[ticks[2]][j][0]-f[0][j][0])/mx,4),'rawStanceError':raw,
+    'actionableTick':action,'actionableRecoveryTicks':action-ticks[2],
+    'role':role,'sourceFootWindows':source_feet})
   elif k in CYCLES:
    a,b,n=CYCLES[k];f=[sample(d,a+(b-a)*i/n) for i in range(n+1)]
-   origin=f[0][0];f=[[[v[0]-origin[0],v[1],v[2]-origin[2]] for v in frame] for frame in f]
-   data=export(d,f,{'sourceFrames':[a,b],'role':'single-step candidate','sourceDuration':d['duration']})
-   report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'role':'single-step candidate','rootTravel':f[-1][0][0]})
+   f=reorigin(f);loop_error=rel_error(f[0],f[-1])
+   data=export(d,f,{'sourceFrames':[a,b],'role':'single-step candidate','sourceDuration':d['duration'],'loopPoseError':loop_error})
+   report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'role':'single-step candidate','rootTravel':f[-1][0][0],'loopPoseError':loop_error})
   else:continue
   err=max(abs(math.dist(row[i],row[p])-math.dist(d['frames'][0][i],d['frames'][0][p])) for row in f for i,p in enumerate(d['parents']) if p>=0)
   assert err<1e-6,(k,err);data['maxLengthError']=round(err,9)
