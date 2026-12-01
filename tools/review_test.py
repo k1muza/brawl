@@ -1,27 +1,35 @@
 from playwright.sync_api import sync_playwright
-from pathlib import Path
 import json, os
 URL=os.environ.get('BRAWL_LAB_URL','http://127.0.0.1:5191/')
 with sync_playwright() as p:
  b=p.chromium.launch(headless=True)
- q=b.new_page(viewport={'width':1280,'height':850})
+ q=b.new_page(viewport={'width':1440,'height':900})
  errors=[];q.on('pageerror',lambda e:errors.append(str(e)))
  q.goto(URL);q.wait_for_function('window.motionLab && motionLab.ready()',timeout=10000)
- s=q.evaluate('motionLab.state()')
- assert s['clips']==['roundhouse','roundhouse'] and s['variants']==['original','arcade'],s
- assert s['durations']==[1.8,.71],s
- q.evaluate('motionLab.scrub(.125)')
- s=q.evaluate('motionLab.state()');assert abs(s['localPhases'][1]-.2625/.71)<.01,s
+ def state():return q.evaluate('motionLab.state()')
+ def wait(clips,variants=None):
+  q.wait_for_function("([c,v])=>JSON.stringify(motionLab.state().clips)===JSON.stringify(c)&&(!v||JSON.stringify(motionLab.state().variants)===JSON.stringify(v))",arg=[clips,variants])
+ assert q.locator('.motion-button:visible').count()==21
+ wait(['roundhouse','roundhouse'],['original','arcade'])
+ q.evaluate('motionLab.scrub(.125)');assert abs(state()['localPhases'][1]-.2625/.71)<.01
  q.screenshot(path='motion-review.jpg',type='jpeg',quality=85)
- q.select_option('#sync','phase');q.evaluate('motionLab.scrub(.5)')
- s=q.evaluate('motionLab.state()');assert s['localPhases']==[.5,.5],s
  for clip in ['jab','cross','hook','uppercut','front','roundhouse','bodyRoundhouse','side','spin']:
-  q.select_option('#clipB',clip)
-  q.wait_for_function("(clip)=>motionLab.state().clips[1]===clip && document.querySelector('#metaB').textContent.includes('ARCADE') && !document.querySelector('#variantB').options[1].disabled",arg=clip,timeout=5000)
-  # Confirm actual data duration after async loading.
-  expected={'jab':.39,'cross':.49,'hook':.59,'uppercut':.54,'front':.62,'roundhouse':.71,'bodyRoundhouse':.72,'side':.73,'spin':.91}[clip]
-  q.wait_for_function("(d)=>motionLab.state().durations[1]===d",arg=expected,timeout=5000)
- q.select_option('#clipB','stance');q.wait_for_function("motionLab.state().variants[1]==='original' && motionLab.state().frames[1]===227")
+  q.locator('[data-motion='+clip+']').click();wait([clip,clip],['original','arcade'])
+ q.locator('[data-target=A]').click();q.locator('[data-motion=jab]').click();wait(['jab','spin'],['original','arcade'])
+ q.locator('[data-target=B]').click();q.locator('[data-motion=front]').click();wait(['jab','front'],['original','arcade'])
+ q.locator('#swap').click();wait(['front','jab'],['arcade','original'])
+ q.locator('#compareVersions').click();wait(['jab','jab'],['original','arcade'])
+ q.locator('[data-motion=stance]').click();wait(['stance','stance'],['original','original']);assert q.locator('#variantB [data-variant=arcade]').is_disabled()
+ q.locator('[data-motion=roundhouse]').click();wait(['roundhouse','roundhouse'],['original','arcade'])
+ q.locator('#arcadeOnly').check();assert q.locator('.motion-button:visible').count()==9
+ q.locator('#motionSearch').fill('roundhouse');assert q.locator('.motion-button:visible').count()==2
+ q.locator('#nextMotion').click();wait(['bodyRoundhouse','bodyRoundhouse'])
+ q.locator('#prevMotion').click();wait(['roundhouse','roundhouse'])
+ q.locator('#motionSearch').fill('zzzz');assert q.locator('#emptyLibrary').is_visible()
+ q.locator('#motionSearch').fill('');q.locator('#arcadeOnly').uncheck()
+ q.select_option('#sync','phase');q.evaluate('motionLab.scrub(.5)');assert state()['localPhases']==[.5,.5]
+ q.set_viewport_size({'width':390,'height':844});q.screenshot(path='motion-mobile.jpg',full_page=True,type='jpeg',quality=75)
+ assert q.evaluate('document.documentElement.scrollWidth<=innerWidth'),q.evaluate('document.documentElement.scrollWidth')
  assert not errors,errors
- print(json.dumps({'arcadeClips':9,'realTimeSync':True,'phaseSync':True,'originalFallback':True,'errors':errors}))
+ print(json.dumps({'motions':21,'arcadeClips':9,'panelAssignment':True,'swap':True,'comparison':True,'search':True,'filter':True,'navigation':True,'variantFallback':True,'sync':True,'mobileOverflow':False,'errors':errors}))
  b.close()

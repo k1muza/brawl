@@ -2,20 +2,53 @@ const $=id=>document.getElementById(id);
 const labels={stance:'Fighting stance / bounce',advance:'Fighting advance',retreat:'Fighting retreat',dash:'Quick advance',backdash:'Quick retreat',jab:'Left jab',cross:'Right cross',hook:'Right hook',uppercut:'Right uppercut',front:'Front kick',roundhouse:'Right roundhouse kick',bodyRoundhouse:'Body roundhouse',side:'Leading side kick',spin:'Spinning back kick',highGuard:'High block',lowGuard:'Low block',duck:'Duck left',evade:'Dodge left',crouch:'Ready to crouch',recoverStance:'Crouch to ready',victory:'Victory'};
 const manifest=await fetch('./data/manifest.json').then(r=>{if(!r.ok)throw Error('Missing motion manifest');return r.json()});
 const arcadeReport=await fetch('./data/arcade-manifest.json').then(r=>r.json());const arcade=new Map(arcadeReport.map(m=>[m.id,m]));
-const cache=new Map(),panes=['A','B'].map((key,i)=>({key,select:$('clip'+key),canvas:$('view'+key),meta:$('meta'+key),data:null,id:'roundhouse',variant:$('variant'+key),mode:i?'arcade':'original'}));
-let phase=0,playing=true,last=performance.now(),ready=false;
-for(const p of panes){for(const m of manifest){let o=document.createElement('option');o.value=m.id;o.textContent=labels[m.id]||m.id;p.select.append(o)}p.select.value=p.id;p.select.onchange=()=>load(p,p.select.value);p.variant.onchange=()=>load(p,p.select.value)}
-async function load(p,id){
- p.id=id;p.variant.options[1].disabled=!arcade.has(id);
- if(!arcade.has(id))p.variant.value='original';
- p.mode=p.variant.value;const key=id+(p.mode==='arcade'?'-arcade':'');
- if(!cache.has(key))cache.set(key,fetch('./data/'+key+'.json').then(r=>{if(!r.ok)throw Error(key);return r.json()}));
- let data=await cache.get(key);if(p.id===id&&key===p.id+(p.mode==='arcade'?'-arcade':'')){p.data=data;p.source=manifest.find(m=>m.id===id);phase=0;draw(p)}
+const groups=[
+ ['Punches',[['jab','Jab'],['cross','Cross'],['hook','Hook'],['uppercut','Uppercut']]],
+ ['Kicks',[['front','Front kick'],['roundhouse','Roundhouse'],['bodyRoundhouse','Body roundhouse'],['side','Side kick'],['spin','Spinning back kick']]],
+ ['Footwork',[['stance','Stance / bounce'],['advance','Advance'],['retreat','Retreat'],['dash','Dash'],['backdash','Backdash']]],
+ ['Defence',[['highGuard','High block'],['lowGuard','Low block'],['duck','Duck'],['evade','Evade']]],
+ ['Transitions & reaction',[['crouch','Crouch'],['recoverStance','Stand up'],['victory','Victory']]]
+];
+const cache=new Map(),panes=['A','B'].map((key,i)=>({key,canvas:$('view'+key),meta:$('meta'+key),title:$('title'+key),data:null,id:'roundhouse',variant:$('variant'+key),mode:i?'arcade':'original',preferred:i?'arcade':'original',request:0}));
+let phase=0,playing=true,last=performance.now(),ready=false,target='both',visibleIds=[];
+function pressed(container,attr,value){for(const b of container.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset[attr]===value))}
+function updateLibrary(){
+ const q=$('motionSearch').value.trim().toLowerCase(),only=$('arcadeOnly').checked;visibleIds=[];
+ for(const group of $('motionLibrary').querySelectorAll('.motion-group')){
+  let count=0;for(const b of group.querySelectorAll('.motion-button')){
+   const id=b.dataset.motion,show=(!only||arcade.has(id))&&(!q||(labels[id]+' '+b.querySelector('.motion-name').textContent).toLowerCase().includes(q));
+   b.hidden=!show;if(show){count++;visibleIds.push(id)}
+   const a=panes[0].id===id,bb=panes[1].id===id;b.classList.toggle('active-a',a);b.classList.toggle('active-b',bb);
+   b.setAttribute('aria-pressed',String(target==='A'?a:target==='B'?bb:a&&bb));
+   b.querySelector('.panel-mark').innerHTML=(a?'<span class="legend-a">A</span>':'')+(bb?'<span class="legend-b">B</span>':'');
+  }group.hidden=!count;
+ }$('emptyLibrary').hidden=visibleIds.length>0;$('prevMotion').disabled=$('nextMotion').disabled=!visibleIds.length;
 }
+for(const [name,motions] of groups){
+ const section=document.createElement('section');section.className='motion-group';const h=document.createElement('h3');h.textContent=name;section.append(h);const grid=document.createElement('div');grid.className='motion-grid';
+ for(const [id,name] of motions){const b=document.createElement('button');b.type='button';b.dataset.motion=id;b.className='motion-button';b.title=labels[id]+(arcade.has(id)?' · arcade available':'');const n=document.createElement('span');n.className='motion-name';n.textContent=name;b.append(n);if(arcade.has(id)){const dot=document.createElement('span');dot.className='energy-dot';dot.textContent='✦';dot.setAttribute('aria-hidden','true');b.append(dot)}const mark=document.createElement('span');mark.className='panel-mark';b.append(mark);b.onclick=()=>choose(id);grid.append(b)}section.append(grid);$('motionLibrary').append(section);
+}
+for(const b of $('target').querySelectorAll('button'))b.onclick=()=>{target=b.dataset.target;pressed($('target'),'target',target);updateLibrary()};
+$('motionSearch').oninput=updateLibrary;$('arcadeOnly').onchange=updateLibrary;
+for(const p of panes)for(const b of p.variant.querySelectorAll('button'))b.onclick=()=>{p.preferred=b.dataset.variant;load(p,p.id).then(replay)};
+function replay(){phase=0;playing=true;$('play').textContent='Pause';last=performance.now()}
+async function load(p,id){
+ const request=++p.request,mode=arcade.has(id)?p.preferred:'original',key=id+(mode==='arcade'?'-arcade':'');
+ if(!cache.has(key))cache.set(key,fetch('./data/'+key+'.json').then(r=>{if(!r.ok)throw Error(key);return r.json()}));
+ try{const data=await cache.get(key);if(request!==p.request)return;p.id=id;p.mode=mode;p.data=data;p.source=manifest.find(m=>m.id===id);
+ p.title.textContent=labels[id];p.variant.querySelector('[data-variant=arcade]').disabled=!arcade.has(id);pressed(p.variant,'variant',mode);updateLibrary();draw(p)}
+ catch(e){cache.delete(key);p.meta.textContent='Unable to load movement: '+id;console.error(e)}
+}
+async function choose(id){await Promise.all(panes.filter(p=>target==='both'||p.key===target).map(p=>load(p,id)));replay()}
+$('compareVersions').onclick=async()=>{let id=panes[target==='B'?1:0].id;panes[0].preferred='original';panes[1].preferred='arcade';target='both';pressed($('target'),'target',target);await Promise.all(panes.map(p=>load(p,id)));replay()};
+$('swap').onclick=async()=>{const [a,b]=panes,ai=a.id,bi=b.id,ap=a.preferred,bp=b.preferred;a.preferred=bp;b.preferred=ap;await Promise.all([load(a,bi),load(b,ai)]);replay()};
+function stepMotion(delta){if(!visibleIds.length)return;const id=panes[target==='B'?1:0].id,i=visibleIds.indexOf(id);choose(visibleIds[(i<0?(delta>0?0:visibleIds.length-1):(i+delta+visibleIds.length)%visibleIds.length)])}
+$('prevMotion').onclick=()=>stepMotion(-1);$('nextMotion').onclick=()=>stepMotion(1);
+updateLibrary();
 function duration(){return Math.max(...panes.map(p=>p.data?.duration||1));}
 function localPhase(p){return $('sync').value==='phase'?phase:Math.min(1,phase*(duration()+.30)/p.data.duration);}
 
-function pos(d,u){let f=u*(d.frames.length-1),i=Math.floor(f),j=Math.min(d.frames.length-1,i+1),a=f-i;return d.frames[i].map((v,k)=>v.map((x,l)=>x*(1-a)+d.frames[j][k][l]*a))}
+function pos(d,u){let f=Math.max(0,Math.min(1,u))*(d.frames.length-1),i=Math.floor(f),j=Math.min(d.frames.length-1,i+1),a=f-i;return d.frames[i].map((v,k)=>v.map((x,l)=>x*(1-a)+d.frames[j][k][l]*a))}
 function draw(p){if(!p.data)return;let c=p.canvas,d=p.data,ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,px=Math.min(2,devicePixelRatio);if(c.width!==Math.round(w*px)||c.height!==Math.round(h*px)){c.width=Math.round(w*px);c.height=Math.round(h*px)}ctx.setTransform(px,0,0,px,0,0);ctx.clearRect(0,0,w,h);
  let mode=$('camera').value,az=mode==='side'?0:mode==='front'?Math.PI/2:mode==='top'?0:.45,el=mode==='top'?Math.PI/2:mode==='three'?.19:.07;
  let s=Math.min(w/3.55,h/2.65),cx=w*.5,cy=mode==='top'?h*.52:h*.83;
@@ -43,5 +76,5 @@ function draw(p){if(!p.data)return;let c=p.canvas,d=p.data,ctx=c.getContext('2d'
 }
 await Promise.all(panes.map(p=>load(p,p.id)));ready=true;
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};$('restart').onclick=()=>{phase=0};$('phase').oninput=e=>{phase=Number(e.target.value)/1000;playing=false;$('play').textContent='Play'};
-window.motionLab={ready:()=>ready,state:()=>({phase,clips:panes.map(p=>p.id),frames:panes.map(p=>p.data?.frames.length),variants:panes.map(p=>p.mode),durations:panes.map(p=>p.data?.duration),localPhases:panes.map(localPhase)}),scrub:u=>{$('phase').value=Math.round(u*1000);$('phase').dispatchEvent(new Event('input'));panes.forEach(draw)}};
-function tick(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(playing){const max=duration()+($('sync').value==='time'?.30:0);phase=(phase+dt*Number($('speed').value)/max)%1}panes.forEach(draw);$('phase').value=Math.round(phase*1000);$('pct').textContent=Math.round(phase*100)+'%';requestAnimationFrame(tick)}requestAnimationFrame(tick);
+window.motionLab={ready:()=>ready,state:()=>({phase,clips:panes.map(p=>p.id),frames:panes.map(p=>p.data?.frames.length),variants:panes.map(p=>p.mode),target,durations:panes.map(p=>p.data?.duration),localPhases:panes.map(localPhase)}),scrub:u=>{$('phase').value=Math.round(u*1000);$('phase').dispatchEvent(new Event('input'));panes.forEach(draw)}};
+function tick(t){let dt=Math.max(0,Math.min(.05,(t-last)/1000));last=t;if(playing){const max=duration()+($('sync').value==='time'?.30:0);phase=(phase+dt*Number($('speed').value)/max)%1}panes.forEach(draw);$('phase').value=Math.round(phase*1000);$('pct').textContent=Math.round(phase*100)+'%';requestAnimationFrame(tick)}requestAnimationFrame(tick);

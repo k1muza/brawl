@@ -36,3 +36,6 @@ Original capture takes remain unchanged. Nine attack variants now trim preparati
 | Spinning back kick | 2.73 s | 0.91 s |
 
 Run python tools/prepare_mocap.py to regenerate originals and arcade variants; python tools/tune_arcade_motion.py regenerates only the variants. Peak speeds are calculated from captured joint displacements, not physical impact forces. Further pose/weight-transfer exaggeration, guard transitions, actual mesh deformation and opponent reactions require separate visual review.
+
+## Motion library interface
+The reviewer now exposes all 21 movements in grouped, searchable one-click buttons, with an arcade-only filter. Apply a movement to both panels (default), left or right independently. Each panel has original/arcade timing buttons, with unavailable arcade variants disabled and the preferred timing restored when selecting a supported move. Quick actions compare versions, swap panels and navigate the filtered movement list. Playback restarts on selection. The desktop library scrolls independently of the comparison panels.
