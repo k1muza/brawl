@@ -85,3 +85,7 @@ Run python tools/prepare_mocap.py to regenerate data; python tools/frame_target_
 ## Character feasibility checkpoint
 
 Two matched clothed base meshes were experimentally retargeted to nine existing motions and exported to the character review lab. See review/2026-12-02-character-feasibility.md for provenance, reproduction and limitations. The final character choice and mesh-level quality gate remain open.
+
+## Quaternius fighter reconsideration
+
+Atlas and Nova now have fitted prototype outfits and 21 retargeted arcade motions each. See review/2026-12-02-quaternius-outfit-checkpoint.md. The older character benchmark is retained.

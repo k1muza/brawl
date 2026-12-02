@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  q=b.new_page(viewport={'width':1280,'height':800},device_scale_factor=1)
  errors=[];q.on('pageerror',lambda e:errors.append(str(e)))
- q.goto(os.environ.get('BRAWL_LAB_URL','http://127.0.0.1:5191/').rstrip('/')+'/character-lab.html')
+ q.goto(os.environ.get('BRAWL_LAB_URL','http://127.0.0.1:5191/').rstrip('/')+'/character-benchmark.html')
  q.wait_for_function('window.characterLab && (characterLab.ready() || characterLab.state().error)',timeout=18000)
  s=q.evaluate('characterLab.state()');assert s['ready'],s
  for k in CLIPS:
