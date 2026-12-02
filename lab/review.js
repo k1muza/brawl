@@ -66,12 +66,12 @@ function draw(p){if(!p.data)return;let c=p.canvas,d=p.data,ctx=c.getContext('2d'
  let elapsed=u*d.duration,report=arcade.get(p.id),stage='';
  if(p.mode==='arcade'&&d.phaseTimes){
   const [,chamber,contact,retract]=d.phaseTimes;
-  stage=elapsed<chamber?'ANTICIPATION':elapsed<contact?'STRIKE':elapsed<retract?'FOLLOW-THROUGH':'RECOVERY';
+  stage=elapsed<chamber?'ANTICIPATION':elapsed<contact?'STRIKE':elapsed<retract?'FOLLOW-THROUGH':elapsed<d.actionableTime?'RECOVERY':'COSMETIC TAIL';
   ctx.font='bold 12px system-ui';ctx.fillStyle=stage==='STRIKE'?'#f0bb69':'#aab5c6';ctx.fillText(stage,w-120,20);
   // Subtle marker at proposed contact landmark, not an impact effect.
   if(Math.abs(elapsed-contact)<.045){let point=q[d.names.indexOf(d.strikingLimb)];ctx.beginPath();ctx.arc(point[0],point[1],9,0,Math.PI*2);ctx.strokeStyle='#f0bb69';ctx.lineWidth=2;ctx.stroke();}
  }
- p.meta.textContent=(p.mode==='arcade'?'ARCADE':'SOURCE')+' · '+d.duration.toFixed(2)+' s · '+elapsed.toFixed(2)+' s / frame '+Math.round(u*(d.frames.length-1))+' | '+p.source.source+(report?.limb?' | peak '+(p.mode==='arcade'?report.arcadePeakSpeed:report.sourcePeakSpeed).toFixed(1)+' m/s':report?.role==='single-step candidate'?' | single-step candidate':'');
+ p.meta.textContent=(p.mode==='arcade'?'ARCADE':'SOURCE')+' · '+d.duration.toFixed(2)+' s · '+elapsed.toFixed(2)+' s / frame '+Math.round(u*(d.frames.length-1))+' | '+p.source.source+(report?.limb?' | peak '+(p.mode==='arcade'?report.arcadePeakSpeed:report.sourcePeakSpeed).toFixed(1)+' m/s'+(p.mode==='arcade'&&d.actionableTick?' | candidate actionable tick '+d.actionableTick:''):report?.role==='single-step candidate'?' | single-step candidate':'');
 
 }
 await Promise.all(panes.map(p=>load(p,p.id)));ready=true;
