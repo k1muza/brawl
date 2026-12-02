@@ -32,5 +32,9 @@ def main():
  for n in ['Superhero_Male_FullBody.gltf','Superhero_Female_FullBody.gltf','Hair_Buzzed.gltf','Hair_Buns.gltf']:
   j=json.loads((DEST/n).read_text())
   for img in j.get('images',[]):assert (DEST/img['uri']).exists(),(n,img)
- print('Quaternius CC0 source assets ready.')
+ native=DEST/'UAL1_Standard.glb'
+ if not native.exists():
+  with urllib.request.urlopen('https://github.com/WaviestSun/atelier-packs/releases/download/characters-1/UAL1_Standard.glb',timeout=90) as r:native.write_bytes(r.read())
+ if hashlib.sha256(native.read_bytes()).hexdigest()!='69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997':raise ValueError('Native animation library checksum mismatch')
+ print('Quaternius CC0 source assets and native animation reference ready.')
 if __name__=='__main__':main()

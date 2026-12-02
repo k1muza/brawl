@@ -89,3 +89,7 @@ Two matched clothed base meshes were experimentally retargeted to nine existing 
 ## Quaternius fighter reconsideration
 
 Atlas and Nova now have fitted prototype outfits and 21 retargeted arcade motions each. See review/2026-12-02-quaternius-outfit-checkpoint.md. The older character benchmark is retained.
+
+## Original-body baseline
+
+Original body geometry and weights are preserved with separate garment meshes; native and experimental anatomical retarget labs are available. Five ACCAD candidate motions remain unapproved. See review/2026-12-02-original-rig-baseline.md.
