@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "status": "provisional design targets; tune through playtesting",
+  "convention": {
+    "rate": "60 Hz simulation ticks",
+    "startup": "Tekken-style impact frame: i = contactTick + 1 (contactTick counts from 0)",
+    "actionableAfterContact": "actionableTick - contactTick: ticks after contact until guard or movement may interrupt; the animation may continue cosmetically beyond it",
+    "maxStartupCompression": "source startup duration / arcade startup duration; readability cap for mocap-derived anticipation"
+  },
+  "maxStartupCompression": 2.5,
+  "moves": {
+    "jab":            { "role": "fast poke",         "startup": [10, 11], "actionableAfterContact": [12, 16] },
+    "cross":          { "role": "follow-up",         "startup": [12, 13], "actionableAfterContact": [14, 18] },
+    "uppercut":       { "role": "rising punish",     "startup": [14, 16], "actionableAfterContact": [18, 24] },
+    "front":          { "role": "fast mid",          "startup": [14, 16], "actionableAfterContact": [16, 20] },
+    "side":           { "role": "range control",     "startup": [16, 20], "actionableAfterContact": [20, 26] },
+    "hook":           { "role": "committed close",   "startup": [18, 22], "actionableAfterContact": [24, 30] },
+    "roundhouse":     { "role": "committed high",    "startup": [18, 22], "actionableAfterContact": [24, 30] },
+    "bodyRoundhouse": { "role": "committed mid",     "startup": [18, 22], "actionableAfterContact": [24, 30] },
+    "spin":           { "role": "heavy",             "startup": [26, 30], "actionableAfterContact": [28, 36] }
+  }
+}
