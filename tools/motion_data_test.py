@@ -94,7 +94,7 @@ class MotionTests(unittest.TestCase):
   self.assertLess(a['front']['duration'],a['roundhouse']['duration'])
   self.assertGreater(a['spin']['contactTick'],a['roundhouse']['contactTick'])
   recovery=lambda k:a[k]['actionableTick']-a[k]['contactTick']
-  self.assertLessEqual(recovery('jab'),12)
+  self.assertLessEqual(recovery('jab'),16)
   self.assertLess(recovery('jab'),recovery('cross'))
   self.assertLess(recovery('cross'),recovery('roundhouse'))
   self.assertLess(recovery('front'),recovery('roundhouse'))

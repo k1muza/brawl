@@ -10,20 +10,19 @@ DATA=ROOT/'lab'/'data'
 # arcade tick landmarks (start, preload, contact, retract, end). Tactical targets
 # deliberately separate quick jabs/teep from heavier roundhouse and spin.
 PROFILES={
- 'jab': ([17,21,21,29,30,60],[0,6,10,18,38],'RightHand','quick interrupt'),
- 'cross': ([15,20,20,28,30,60],[0,8,14,23,46],'LeftHand','mid-speed punish'),
- 'hook': ([15,27,28,36,40,63],[0,18,24,35,54],'RightHand','close heavy'),
- 'uppercut': ([6,14,15,22,28,51],[0,12,17,30,48],'RightHand','rising punish'),
- 'front': ([6,17,18,26,32,51],[0,15,21,34,50],'RightFoot','quick step-in mid'),
- 'roundhouse': ([4,15,16,29,34,60],[0,19,27,45,66],'LeftFoot','committed high sweep'),
- 'bodyRoundhouse': ([2,13,14,25,30,45],[0,18,24,42,56],'LeftFoot','committed body sweep'),
- 'side': ([7,15,16,26,35,55],[0,16,24,43,59],'RightFoot','range control'),
- 'spin': ([15,30,30,41,48,65],[0,25,34,53,69],'LeftFoot','slow heavy finisher'),
+ 'jab': ([17,21,21,29,30,60],[0,6,10,18,38],'RightHand','fast poke'),
+ 'cross': ([15,20,20,28,30,60],[0,7,12,21,44],'LeftHand','follow-up'),
+ 'hook': ([15,27,28,36,40,63],[0,15,21,32,51],'RightHand','committed close'),
+ 'uppercut': ([6,14,15,22,28,51],[0,10,15,28,46],'RightHand','rising punish'),
+ 'front': ([10,15,18,26,32,51],[0,7,15,28,44],'RightFoot','fast mid'),
+ 'roundhouse': ([4,15,16,29,34,60],[0,14,21,39,60],'LeftFoot','committed high'),
+ 'bodyRoundhouse': ([2,13,14,25,30,45],[0,15,21,39,53],'LeftFoot','committed mid'),
+ 'side': ([7,15,16,26,35,55],[0,12,19,38,54],'RightFoot','range control'),
+ 'spin': ([15,30,30,41,48,65],[0,21,29,48,64],'LeftFoot','heavy'),
 }
-# Candidate interrupt points after retraction. The remaining tail is cosmetic,
-# but runtime crossfades must preserve foot contact before interrupts are enabled.
-ACTIONABLE={'jab':22,'cross':30,'hook':45,'uppercut':36,'front':43,
- 'roundhouse':52,'bodyRoundhouse':47,'side':49,'spin':61}
+# Candidate interrupt points after retraction, subject to runtime foot locking.
+ACTIONABLE={'jab':22,'cross':28,'hook':47,'uppercut':35,'front':34,
+ 'roundhouse':47,'bodyRoundhouse':47,'side':43,'spin':59}
 # Single two-foot step candidates, rather than whole multi-step recordings.
 CYCLES={'advance':(40,68,36),'retreat':(68,96,40),'dash':(36,48,23),'backdash':(76,88,25)}
 def sub(a,b):return [x-y for x,y in zip(a,b)]

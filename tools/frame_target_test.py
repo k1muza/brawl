@@ -3,8 +3,7 @@
 Run after prepare_mocap.py:  python tools/frame_target_test.py
 Targets live in tools/frame_targets.json; rationale in
 review/2026-12-02-frame-data-targets.md. This is a target gate, separate from
-the motion_data_test.py regression suite: it is expected to fail until the
-arcade timings are retuned and actionable ticks are recorded.
+the motion_data_test.py regression suite: it must pass for all prepared attack candidates.
 """
 import json, unittest
 from pathlib import Path

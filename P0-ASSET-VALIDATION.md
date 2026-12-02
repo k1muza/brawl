@@ -46,3 +46,19 @@ The reviewer now exposes all 21 review movements in grouped, searchable one-clic
 
 ## Follow-up correction
 Nine attack clips preserve their captured foot motion through the former bridge windows. Worst toe penetration in those windows is approximately 2.4 mm, versus up to 5 cm in the baked bridge. This eliminates bridge-induced skating, not pre-existing captured stepping/sliding. Runtime foot lock and crossfade evaluation remain mandatory. Candidate actionable ticks distinguish recovery from the cosmetic animation tail: jab 22, cross 30, hook 45, uppercut 36, front 43, roundhouse 52, body roundhouse 47, side 49, spin 61. These are metadata for future combat rules, not an implemented cancel system. The footwork loop-pose error baseline is 1.65–4.50 cm; velocity continuity and planted-foot contacts remain unvalidated.
+
+## Current provisional frame data (supersedes earlier timing tables)
+
+| Move | Startup | Actionable recovery (ticks) | Total ticks | Startup compression | Peak limb m/s |
+|---|---:|---:|---:|---:|---:|
+| jab | i11 | 12 | 38 | 1.40x | 7.42 |
+| cross | i13 | 16 | 44 | 1.50x | 10.88 |
+| uppercut | i16 | 20 | 46 | 1.60x | 14.95 |
+| front | i16 | 19 | 44 | 1.60x | 16.60 |
+| side | i20 | 24 | 54 | 1.37x | 10.34 |
+| hook | i22 | 26 | 51 | 1.62x | 14.07 |
+| roundhouse | i22 | 26 | 60 | 1.62x | 14.15 |
+| bodyRoundhouse | i22 | 26 | 53 | 1.52x | 12.92 |
+| spin | i30 | 30 | 64 | 1.45x | 12.18 |
+
+All target ranges from tools/frame_targets.json are met; see review/2026-12-02-frame-data-targets-response.md. Run python tools/frame_target_test.py after regeneration. Earlier timing values are historical.
