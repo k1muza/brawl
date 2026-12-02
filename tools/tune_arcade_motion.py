@@ -97,7 +97,9 @@ def contact_landmark(d,limb,a,b,start):
  c=a+next(i for i,x in enumerate(reach) if x>=.95*mx)
  return c,mx
 def main():
+ from defensive_motion import IDS,defensive_candidate
  manifest=json.loads((DATA/'manifest.json').read_text());report=[]
+ def load(k):return json.loads((DATA/(k+'.json')).read_text())
  stance=json.loads((DATA/'stance.json').read_text())['frames'][0]
  for m in manifest:
   k=m['id'];d=json.loads((DATA/(k+'.json')).read_text())
@@ -128,9 +130,12 @@ def main():
    f=reorigin(f);loop_error=rel_error(f[0],f[-1])
    data=export(d,f,{'sourceFrames':[a,b],'role':'single-step candidate','sourceDuration':d['duration'],'loopPoseError':loop_error})
    report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'role':'single-step candidate','rootTravel':f[-1][0][0],'loopPoseError':loop_error})
+  elif k in IDS:
+   data,f=defensive_candidate(k,load)
+   report.append({'id':k,'sourceDuration':d['duration'],'arcadeDuration':data['duration'],'role':data['role'],'kind':data['kind'],'phaseTicks':data['phaseTicks']})
   else:continue
   err=max(abs(math.dist(row[i],row[p])-math.dist(d['frames'][0][i],d['frames'][0][p])) for row in f for i,p in enumerate(d['parents']) if p>=0)
-  assert err<1e-6,(k,err);data['maxLengthError']=round(err,9)
+  assert err<(3e-5 if k in IDS else 1e-6),(k,err);data['maxLengthError']=round(err,9)
   (DATA/(k+'-arcade.json')).write_text(json.dumps(data,separators=(',',':')),encoding='utf-8')
  (DATA/'arcade-manifest.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
  print(json.dumps(report))

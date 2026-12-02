@@ -22,9 +22,16 @@ with sync_playwright() as p:
  q.locator('[data-target=B]').click();q.locator('[data-motion=front]').click();wait(['jab','front'],['original','arcade'])
  q.locator('#swap').click();wait(['front','jab'],['arcade','original'])
  q.locator('#compareVersions').click();wait(['jab','jab'],['original','arcade'])
- q.locator('[data-motion=stance]').click();wait(['stance','stance'],['original','original']);assert q.locator('#variantB [data-variant=arcade]').is_disabled()
+ for clip in ['stance','highGuard','lowGuard','duck','evade','crouch','recoverStance','victory']:
+  q.locator('[data-motion='+clip+']').click();wait([clip,clip],['original','arcade'])
+ q.locator('[data-motion=highGuard]').click();wait(['highGuard','highGuard'],['original','arcade'])
+ q.locator('#holdPose').click();assert abs(state()['localPhases'][1]-6/45)<.01
+ q.locator('#releasePose').click();assert state()['localPhases'][1]>=36/45-.01
+ q.locator('[data-motion=crouch]').click();wait(['crouch','crouch'],['original','arcade'])
+ q.locator('#holdPose').click();assert abs(state()['localPhases'][1]-1)<.01;assert q.locator('#releasePose').is_disabled()
+ q.locator('[data-motion=stance]').click();wait(['stance','stance'],['original','arcade'])
  q.locator('[data-motion=roundhouse]').click();wait(['roundhouse','roundhouse'],['original','arcade'])
- q.locator('#arcadeOnly').check();assert q.locator('.motion-button:visible').count()==13
+ q.locator('#arcadeOnly').check();assert q.locator('.motion-button:visible').count()==21
  q.locator('#motionSearch').fill('roundhouse');assert q.locator('.motion-button:visible').count()==2
  q.locator('#nextMotion').click();wait(['bodyRoundhouse','bodyRoundhouse'])
  q.locator('#prevMotion').click();wait(['roundhouse','roundhouse'])
@@ -34,5 +41,5 @@ with sync_playwright() as p:
  q.set_viewport_size({'width':390,'height':844});q.screenshot(path='motion-mobile.jpg',full_page=True,type='jpeg',quality=75)
  assert q.evaluate('document.documentElement.scrollWidth<=innerWidth'),q.evaluate('document.documentElement.scrollWidth')
  assert not errors,errors
- print(json.dumps({'motions':21,'arcadeClips':13,'panelAssignment':True,'swap':True,'comparison':True,'search':True,'filter':True,'navigation':True,'variantFallback':True,'sync':True,'mobileOverflow':False,'errors':errors}))
+ print(json.dumps({'motions':21,'arcadeClips':21,'panelAssignment':True,'swap':True,'comparison':True,'search':True,'filter':True,'navigation':True,'defensiveHoldRelease':True,'sync':True,'mobileOverflow':False,'errors':errors}))
  b.close()
